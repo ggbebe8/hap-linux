@@ -9,7 +9,6 @@ import {Grid, KEYS} from './grid.js';
 
 const MODIFIERS = Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK |
     Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.SHIFT_MASK;
-const PHYSICAL = {24: 'Q', 25: 'W', 26: 'E', 38: 'A', 39: 'S', 40: 'D', 52: 'Z', 53: 'X', 54: 'C', 27: 'R', 43: 'H'};
 
 export default class GridClick extends Extension {
     enable() {
@@ -44,13 +43,10 @@ export default class GridClick extends Extension {
                 Math.max(0, monitors.findIndex(m => px >= m.x && py >= m.y && px < m.x + m.width && py < m.y + m.height));
             this._grid = new Grid(monitors, index);
             this._helpVisible = false;
-            this._overlay = new St.Widget({reactive: true, can_focus: true,
+            this._overlay = new St.Widget({reactive: false, can_focus: false,
                 layout_manager: new Clutter.FixedLayout(), width: global.stage.width, height: global.stage.height});
             Main.layoutManager.addTopChrome(this._overlay, {trackFullscreen: false});
-            this._overlay.connect('key-press-event', (_actor, event) => this._key(event));
-            this._overlay.connect('button-press-event', () => { this._close(); return Clutter.EVENT_STOP; });
-            this._grab = Main.pushModal(this._overlay, {actionMode: Shell.ActionMode.POPUP});
-            if (this._grab.is_revoked()) throw new Error('키보드를 확보하지 못했습니다. 열린 메뉴를 닫고 다시 시도하세요.');
+            this._grabKeys();
             this._render();
         } catch (error) {
             this._close();
@@ -58,38 +54,58 @@ export default class GridClick extends Extension {
         }
     }
 
-    _key(event) {
-        const key = event.get_key_symbol();
-        if (key === Clutter.KEY_Escape) { this._close(); return Clutter.EVENT_STOP; }
-        // Ignore shortcut modifiers while the opening shortcut is being released.
-        if (event.get_state() & (MODIFIERS & ~Clutter.ModifierType.SHIFT_MASK)) return Clutter.EVENT_STOP;
-        if (key === Clutter.KEY_question) {
-            this._helpVisible = !this._helpVisible;
-            this._render();
-            return Clutter.EVENT_STOP;
+    _grabKeys() {
+        const ignore = Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
+        const none = Meta.KeyBindingFlags.NONE;
+        const bindings = [
+            ...([...KEYS].flatMap(k => {
+                const fn = () => { this._grid.select(k); this._render(); };
+                return [[k.toLowerCase(), ignore, fn], [`<Shift>${k.toLowerCase()}`, ignore, fn]];
+            })),
+            ['r', ignore, () => this._commit(3, 1)],
+            ['<Shift>r', ignore, () => this._commit(3, 1)],
+            ['h', ignore, () => this._commit(null, 0)],
+            ['<Shift>h', ignore, () => this._commit(null, 0)],
+            ['Return', ignore, () => this._commit(1, 1)],
+            ['KP_Enter', ignore, () => this._commit(1, 1)],
+            ['space', ignore, () => this._commit(1, 2)],
+            ['Escape', ignore, () => this._close()],
+            ['question', ignore, () => { this._helpVisible = !this._helpVisible; this._render(); }],
+            ['<Shift>slash', ignore, () => { this._helpVisible = !this._helpVisible; this._render(); }],
+            ['BackSpace', none, () => { this._grid.back(); this._render(); }],
+            ['Tab', ignore, () => { this._grid.nextMonitor(); this._render(); }],
+            ['ISO_Left_Tab', ignore, () => { this._grid.nextMonitor(); this._render(); }],
+            ['<Shift>Tab', ignore, () => { this._grid.nextMonitor(); this._render(); }],
+            ['Home', ignore, () => { this._grid.reset(); this._render(); }],
+            ...([['Left', -1, 0], ['Right', 1, 0], ['Up', 0, -1], ['Down', 0, 1]].flatMap(([dir, dx, dy]) => [
+                [dir, none, () => { this._grid.nudge(dx, dy); this._render(); }],
+                [`<Shift>${dir}`, none, () => { this._grid.nudge(dx * 10, dy * 10); this._render(); }],
+            ])),
+        ];
+        // Grab keys at the compositor level instead of Main.pushModal so Wayland
+        // pointer focus (hover state) on the underlying window is preserved.
+        this._grab = new Map();
+        for (const [accel, flags, fn] of bindings) {
+            const action = global.display.grab_accelerator(accel, flags);
+            if (action === Meta.KeyBindingAction.NONE) continue;
+            Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.ALL);
+            this._grab.set(action, fn);
         }
-        const unicode = Clutter.keysym_to_unicode(key);
-        const text = unicode ? String.fromCodePoint(unicode).toUpperCase() : '';
-        const letter = /^[A-Z]$/.test(text) ? text : PHYSICAL[event.get_key_code()];
-        if (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter) this._commit(1, 1);
-        else if (key === Clutter.KEY_space) this._commit(1, 2);
-        else if (letter === 'R') this._commit(3, 1);
-        else if (letter === 'H') this._commit(null, 0);
-        else {
-            if (key === Clutter.KEY_BackSpace) this._grid.back();
-            else if (key === Clutter.KEY_Tab || key === Clutter.KEY_ISO_Left_Tab) this._grid.nextMonitor();
-            else if (key === Clutter.KEY_Home) this._grid.reset();
-            else if (KEYS.includes(letter ?? '') && letter) this._grid.select(letter);
-            else {
-                const step = event.get_state() & Clutter.ModifierType.SHIFT_MASK ? 10 : 1;
-                const delta = { [Clutter.KEY_Left]: [-step, 0], [Clutter.KEY_Right]: [step, 0],
-                    [Clutter.KEY_Up]: [0, -step], [Clutter.KEY_Down]: [0, step] }[key];
-                if (!delta) return Clutter.EVENT_STOP;
-                this._grid.nudge(...delta);
+        this._accelSignal = global.display.connect('accelerator-activated', (_display, action) => {
+            this._grab?.get(action)?.();
+        });
+    }
+
+    _ungrabKeys() {
+        if (this._accelSignal) global.display.disconnect(this._accelSignal);
+        this._accelSignal = 0;
+        if (this._grab) {
+            for (const action of this._grab.keys()) {
+                Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NONE);
+                global.display.ungrab_accelerator(action);
             }
-            this._render();
         }
-        return Clutter.EVENT_STOP;
+        this._grab = null;
     }
 
     _render() {
@@ -189,8 +205,7 @@ export default class GridClick extends Extension {
     _close() {
         this._restoreCursor();
         this._stopClick();
-        if (this._grab) Main.popModal(this._grab);
-        this._grab = null;
+        this._ungrabKeys();
         this._overlay?.destroy();
         this._overlay = null;
         this._grid = null;

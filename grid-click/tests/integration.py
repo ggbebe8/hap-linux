@@ -93,6 +93,16 @@ try:
     print('PASS: hover preserved while cursor hidden; external pointer motion restores cursor', flush=True)
     print('PASS: hover moves pointer, releases overlay, and sends no clicks', flush=True)
 
+    before_pointer = state()['pointer'][:2]
+    assert json.loads((directory / 'hover.json').read_text())
+    shortcut()
+    assert json.loads((directory / 'hover.json').read_text()), 'Opening grid lost hover'
+    stroke(ord('q'))
+    assert json.loads((directory / 'hover.json').read_text()), 'Refining grid lost hover'
+    assert state()['pointer'][:2] == before_pointer, 'Grid moved pointer before commit'
+    stroke(0xff1b)
+    print('PASS: opening and refining grid preserves hover and pointer position', flush=True)
+
     for trigger, button, count in [(0xff0d, 1, 1), (ord(' '), 1, 2), (ord('r'), 3, 1)]:
         time.sleep(.5)
         previous = len(events())
