@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Surface Pen Scroll Cursor
+Exec=/usr/bin/python3 -I /usr/lib/surface-pen-scroll/enable-cursor.py
+OnlyShowIn=GNOME;
+NoDisplay=true

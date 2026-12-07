@@ -1,0 +1,10 @@
+Package: surface-pen-scroll
+Version: 1.3.2
+Architecture: all
+Maintainer: Surface Pen Scroll
+Section: utils
+Priority: optional
+Depends: python3, python3-evdev, python3-gi, kmod, systemd, gnome-shell (>= 49)
+Description: Surface Go 2 pen gestures for Ubuntu GNOME
+ Scroll, select text and right-click with the Surface Pen. Starts
+ automatically and hides the cursor during and after pen scrolling.

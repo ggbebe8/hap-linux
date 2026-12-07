@@ -1,0 +1,10 @@
+{
+  "uuid": "surface-pen-scroll-pointer@local",
+  "name": "Surface Pen Scroll Cursor",
+  "description": "Hide the pointer during Surface Pen scrolling.",
+  "shell-version": [
+    "49",
+    "50",
+    "51"
+  ]
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore multi-monitor layout on login and resume
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/restore-monitors.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

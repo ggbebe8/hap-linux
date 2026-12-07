@@ -1,0 +1,14 @@
+[Unit]
+Description=Surface Go 2 pen scrolling and gestures
+After=systemd-logind.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStartPre=/usr/sbin/modprobe uinput
+ExecStart=/usr/bin/python3 -I /usr/lib/surface-pen-scroll/surface_pen_scroll.py
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
