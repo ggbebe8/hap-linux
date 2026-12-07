@@ -371,8 +371,11 @@ def run(pen):
             y = pen.absinfo(E.ABS_Y).value
             down = False
             tip = False
-            transform = 0
+            last_hover = None
+            last_layout_at = 0.0
+            transform, gesture_rect = display_layout()
             gesture = Gesture(output, x_axis, y_axis, x_scale, y_scale, notify_cursor)
+            gesture.stage_rect = gesture_rect
             print(f"실행 중 ({pen.path}) · 세로 스크롤 / 가로 선택 / {RIGHT_CLICK_SECONDS:g}초 제자리 누름 우클릭. 종료하려면 이 터미널에서 Ctrl+C.", flush=True)
             try:
                 for event in pen_events(pen, gesture):
@@ -391,8 +394,10 @@ def run(pen):
                             raise RuntimeError("펜 이벤트 일부가 유실되어 종료합니다. 다시 실행하세요.")
                         if event.code == E.SYN_REPORT:
                             touching = down and tip
-                            if touching and gesture.start is None:
+                            now_mono = time.monotonic()
+                            if (touching and gesture.start is None) or (tip and not touching and now_mono - last_layout_at >= 1.0):
                                 transform, gesture.stage_rect = display_layout()
+                                last_layout_at = now_mono
                                 if transform % 2:
                                     x_range = x_axis.max - x_axis.min
                                     y_range = y_axis.max - y_axis.min
@@ -402,6 +407,12 @@ def run(pen):
                                     gesture.x_scale, gesture.y_scale = x_scale, y_scale
                             screen_x, screen_y = oriented_position(x, y, transform, x_axis, y_axis)
                             gesture.frame(screen_x, screen_y, touching, event.timestamp())
+                            if tip and not touching and gesture.start is None and gesture.fling_deadline is None:
+                                if (screen_x, screen_y) != last_hover:
+                                    gesture.point(screen_x, screen_y)
+                                    last_hover = (screen_x, screen_y)
+                            else:
+                                last_hover = None
             finally:
                 gesture.release()
 
