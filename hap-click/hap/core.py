@@ -62,3 +62,27 @@ def preferred_action(names):
             if name.lower().rsplit('.', 1)[-1] == preferred:
                 return index
     return None
+
+
+def scale_rect(rect, scale):
+    """Convert renderer device pixels to the containing window's logical units."""
+    return Rect(rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale)
+
+
+def web_coordinate_scale(document, viewport):
+    """Detect mixed Chromium native/logical and renderer/device coordinate units.
+
+    Only accept a larger document whose dimensions AND window-relative origin
+    match its native viewport after one uniform scale. Never use a desktop
+    SCREEN origin or infer scale from an arbitrary web child or iframe.
+    """
+    if min(document.width, document.height, viewport.width, viewport.height) <= 0:
+        return 1.0
+    scale = document.width / viewport.width
+    if not 1.1 <= scale <= 4:
+        return 1.0
+    logical = scale_rect(document, scale)
+    if max(abs(logical.x - viewport.x), abs(logical.y - viewport.y),
+           abs(logical.height - viewport.height)) > 2:
+        return 1.0
+    return scale

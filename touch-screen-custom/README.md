@@ -6,6 +6,7 @@
 - `↑→` (`UP → RIGHT`): `Ctrl+Tab` (다음 탭)
 - `↑←` (`UP → LEFT`): `Ctrl+Shift+Tab` (이전 탭)
 - 두 손가락 `↓`: `Ctrl+Q` (현재 창 닫기)
+- 네 손가락 `↓`: `Super+L` (화면 잠금)
 - `./try.sh`는 인식만 테스트합니다. `./install.sh`의 첫 설치는 실제 동작 모드입니다.
 
 대상 환경은 Ubuntu 26 계열 / GNOME / Wayland / 터치스크린입니다. Python 3.10 이상과 Linux evdev/uinput을 사용합니다. 이 저장소의 자동 테스트는 하드웨어 없이 실행하며, 실제 Ubuntu/GNOME 터치스크린에서의 동작은 사용자 장비에서 아래 절차로 검증해야 합니다.
@@ -376,3 +377,13 @@ cli.py          옵션, 로그, 이벤트 루프, 정리
 미리보기 UI 참고: [Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/).
 
 중앙 UI 확장 참고: [GNOME Shell 확장 구조](https://gjs.guide/extensions/overview/architecture.html), [Wayland 확장 개발/디버깅](https://gjs.guide/extensions/development/debugging.html).
+
+## Screen Mouse Touchpad와 함께 사용
+
+[`../screen-mouse-touchpad`](../screen-mouse-touchpad/README.md)의 전체 화면 터치패드가 켜져 있으면 공용 런타임 잠금을 확인하여 경로 인식과 동작 미리보기를 일시 중지합니다. 꺼지면 입력 상태를 재동기화하고 모든 손가락이 떨어진 후 인식을 재개합니다. 연동 코드 업데이트 후 실행 중인 데몬을 재시작해야 합니다. Screen Mouse Touchpad 설치기는 기본 경로의 설치본을 갱신하고 실행 중인 사용자 서비스를 재시작합니다.
+
+## 네 손가락 화면 잠금
+
+네 손가락을 0.2초 이내에 대고 함께 아래로 쓸어내린 뒤 1.5초 안에 모두 떼면 `Super+L`(Windows 키+L)로 화면을 잠급니다. 모든 손가락의 경로가 아래 방향으로 충분히 이동해야 합니다. 다섯 번째 손가락, 손가락 교체, 늦은 합류, 반대 방향 이동은 취소합니다. 화면 회전을 반영하며 미리보기에는 **화면 잠금**을 표시합니다. Screen Mouse Touchpad가 켜져 있으면 마우스가 우선하므로 잠금 제스처도 쉬게 됩니다.
+
+`./install.sh`를 다시 실행하면 기존 설정을 백업하고 잠금 항목을 추가합니다. 이미 `lock_screen` 이름이나 네 손가락 아래 동작이 있으면 보존합니다. 사용자 YAML에서는 `fingers: 4`, `sequence: [DOWN]`, `keys: [SUPER, L]`로 지정합니다. dry-run에서는 실제 잠금을 실행하지 않습니다.

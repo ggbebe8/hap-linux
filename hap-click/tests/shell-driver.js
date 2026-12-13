@@ -14,6 +14,7 @@ HapExtension.prototype.enable = function () {
     productionEnable.call(this);
     const device = global.stage.context.get_backend().get_default_seat()
         .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const rect = r => r ? {x:r.x, y:r.y, width:r.width, height:r.height} : null;
     this._testDriver = Gio.DBusExportedObject.wrapJSObject(testXML, {
         Windows: () => JSON.stringify(global.get_window_actors().map(a => ({title: a.meta_window.get_title(), pid: a.meta_window.get_pid()}))),
         Resize: () => {
@@ -39,7 +40,8 @@ HapExtension.prototype.enable = function () {
             grab: Boolean(this._grab), session: this._session,
             focus: global.display.focus_window?.get_title(),
             appId: global.display.focus_window?.get_gtk_application_id(),
-            pointer: global.get_pointer(),
+            pointer: global.get_pointer(), bounds: this._bounds,
+            frame: rect(global.display.focus_window?.get_frame_rect()), buffer: rect(global.display.focus_window?.get_buffer_rect()),
             notifications: Main.messageTray.getSources().flatMap(source => source.notifications.map(n => n.body)),
             hints: this._hints?.map(h => ({label: h.label, name: h.name,
                 pointer: h.pointer, visible: h.actor.visible, x: h.actor.x, y: h.actor.y})),

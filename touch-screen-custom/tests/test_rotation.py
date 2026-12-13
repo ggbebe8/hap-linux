@@ -150,7 +150,8 @@ def test_cli_follows_rotation_between_strokes():
     rec.blocked = False
     cfg = normalized()
     a,b = DisplayState(1,'eDP-1',0),DisplayState(2,'eDP-1',1)
-    with patch('touchgesture.cli.load_config',return_value=cfg), \
+    with patch('touchgesture.cli.MousePriority.events', lambda self, dev: dev.read_loop()), \
+         patch('touchgesture.cli.load_config',return_value=cfg), \
          patch('touchgesture.cli.select_device',return_value=dev), \
          patch('touchgesture.cli.describe',return_value='test screen'), \
          patch('touchgesture.cli.initialize_recorder',return_value=rec), \

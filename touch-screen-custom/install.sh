@@ -58,6 +58,7 @@ else
 fi
 ln -sfn "$venv_dir/bin/touchgesture" "$launcher"
 if [[ -e "$config_root/touchgesture/config.yaml" ]]; then
+  "$venv_dir/bin/python" "$project_dir/scripts/add-lock-gesture.py" "$config_root/touchgesture/config.yaml"
   "$launcher" --config "$config_root/touchgesture/config.yaml" --check-config
 fi
 "$venv_dir/bin/python" "$project_dir/scripts/configure-install.py" \

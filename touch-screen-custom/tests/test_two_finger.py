@@ -125,7 +125,8 @@ def test_cli_two_finger_alt_f4():
     rec.blocked = False
     config = cfg()
     config['device']['rotation'] = 90
-    with patch('touchgesture.cli.load_config',return_value=config), \
+    with patch('touchgesture.cli.MousePriority.events', lambda self, dev: dev.read_loop()), \
+         patch('touchgesture.cli.load_config',return_value=config), \
          patch('touchgesture.cli.select_device',return_value=dev), \
          patch('touchgesture.cli.describe',return_value='test'), \
          patch('touchgesture.cli.initialize_recorder',return_value=rec), \

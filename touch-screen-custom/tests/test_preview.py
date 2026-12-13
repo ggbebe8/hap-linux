@@ -17,7 +17,7 @@ def setup(dry_run=False):
     orientation = StrokeOrientation(cfg)
     orientation.begin()
     single = SimpleNamespace(contacts={0:object()},blocked=False,points=[])
-    pair = SimpleNamespace(ended=False,blocked=False,tracks={},started_at=0)
+    pair = SimpleNamespace(fingers=2,ended=False,blocked=False,tracks={},started_at=0)
     return preview,ui,single,pair,orientation
 
 
@@ -117,7 +117,8 @@ def test_cli_preview_precedes_release_and_action():
     recorder = StrokeRecorder(lambda x,y:(x/1000,y/1000))
     recorder.blocked = False
     journal = []
-    with patch('touchgesture.cli.load_config',return_value=config), \
+    with patch('touchgesture.cli.MousePriority.events', lambda self, dev: dev.read_loop()), \
+         patch('touchgesture.cli.load_config',return_value=config), \
          patch('touchgesture.cli.select_device',return_value=device), \
          patch('touchgesture.cli.describe',return_value='test'), \
          patch('touchgesture.cli.initialize_recorder',return_value=recorder), \

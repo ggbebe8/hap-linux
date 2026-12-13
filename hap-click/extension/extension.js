@@ -29,6 +29,8 @@ export default class HapExtension extends Extension {
                 }
             });
         this._modeSignal = Main.sessionMode.connect('updated', () => this._close());
+        // Keep process activation out of the first shortcut's critical path.
+        this._call('Ping', '()', []);
     }
 
     _call(method, signature, values, callback = null) {
@@ -193,8 +195,17 @@ export default class HapExtension extends Extension {
         // Chromium's accessible root includes client-side shadows. GTK may
         // instead expose just the visible frame. Compare dimensions, never
         // treat a Wayland client's SCREEN origin as a desktop position.
+        if (!bounds || bounds.width <= 0 || bounds.height <= 0)
+            return frame;
         const error = rect => Math.abs(rect.width - bounds.width) + Math.abs(rect.height - bounds.height);
-        return bounds && error(buffer) < error(frame) && error(buffer) <= 4 ? buffer : frame;
+        if (error(buffer) < error(frame) && error(buffer) <= 4)
+            return buffer;
+        // Chromium can also report its entire accessible root in a different
+        // device scale from Mutter. Compare aspect ratios after fitting one
+        // uniform scale; otherwise CSD shadows are stretched into the frame.
+        const fit = rect => Math.abs(rect.height - bounds.height * rect.width / bounds.width);
+        const tolerance = Math.max(2, 2 * buffer.width / bounds.width);
+        return fit(buffer) + 1 < fit(frame) && fit(buffer) <= tolerance ? buffer : frame;
     }
 
     _hintPoint(frame, point) {

@@ -1,0 +1,10 @@
+{
+  "uuid": "screen-mouse-touchpad@hap.local",
+  "name": "Hap Screen Mouse Touchpad",
+  "description": "Full screen relative touchpad with a Quick Settings toggle and direct touch for system controls",
+  "shell-version": [
+    "50"
+  ],
+  "version": 3,
+  "settings-schema": "org.gnome.shell.extensions.screen-mouse-touchpad"
+}

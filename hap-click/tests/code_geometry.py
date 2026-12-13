@@ -20,22 +20,41 @@ try:
         time.sleep(.2)
     assert window, windows
     shell('Prepare', '(s)', (window['title'],))
-    time.sleep(8)
+    time.sleep(20)  # Wait for first-run workbench/agent-host initialization.
     window = next(w for w in json.loads(shell('Windows')[0]) if w['pid'] == window['pid'])
     shell('Resize')
     time.sleep(3)
-    for _ in range(20):
-        current = state()
-        payload = json.loads(call('Scan', '(us)', (window['pid'], current['focus']))[0])
-        if any(h['name'].startswith('Toggle Panel') for h in payload['hints']):
-            break
-        time.sleep(.5)
-    assert any(h['name'].startswith('Toggle Panel') for h in payload['hints']), payload
-    call('Cancel', '(s)', (payload['session'],))
-    shortcut()
-    result = wait_hints()
+    # Electron replaces its initial accessibility tree and can resize during
+    # workbench startup. A cancelled overlay is correct in that case; rescan
+    # the settled UI rather than selecting labels from a superseded layout.
+    selected = None
+    for attempt in range(3):
+        payload = None
+        for _ in range(12):
+            current = state()
+            try:
+                payload = json.loads(call('Scan', '(us)', (window['pid'], current['focus']))[0])
+            except GLib.Error:
+                time.sleep(.5)
+                continue
+            if any(h['name'].startswith('Toggle Panel') for h in payload['hints']):
+                break
+            time.sleep(.5)
+        assert payload and any(h['name'].startswith('Toggle Panel') for h in payload['hints']), payload
+        call('Cancel', '(s)', (payload['session'],))
+        shortcut()
+        try:
+            result = wait_hints()
+        except AssertionError:
+            if attempt == 2: raise
+            time.sleep(1)
+            continue
+        selected = next((h for h in result['hints'] if h['name'].startswith('Toggle Panel')),None)
+        if selected: break
+        stroke(0xff1b)
+        time.sleep(1)
+    assert selected, result
     shell('Capture', '(s)', (str(profile.parent / 'code-hints.png'),))
-    selected = next(h for h in result['hints'] if h['name'].startswith('Toggle Panel'))
     assert selected['pointer'], selected
     for letter in selected['label']:
         stroke(ord(letter.lower()))

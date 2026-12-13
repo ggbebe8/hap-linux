@@ -44,6 +44,14 @@ def wait_hints():
         time.sleep(.1)
     raise AssertionError(f'No overlay hints: {result}')
 
+if os.environ.get('HAP_TEST_AUTO_A11Y'):
+    exec(compile(Path('tests/auto_accessibility.py').read_text(), 'tests/auto_accessibility.py', 'exec'))
+    raise SystemExit(0)
+
+if os.environ.get('HAP_TEST_CHROMIUM_ONLY'):
+    exec(compile(Path('tests/chromium_geometry.py').read_text(), 'tests/chromium_geometry.py', 'exec'))
+    raise SystemExit(0)
+
 fixture = subprocess.Popen(['/usr/bin/python3', 'tests/demo.py'])
 try:
     payload = None
@@ -148,3 +156,6 @@ finally:
 
 if os.environ.get('HAP_TEST_CODE'):
     exec(compile(Path('tests/code_geometry.py').read_text(), 'tests/code_geometry.py', 'exec'))
+
+if os.environ.get('HAP_TEST_CHROMIUM'):
+    exec(compile(Path('tests/chromium_geometry.py').read_text(), 'tests/chromium_geometry.py', 'exec'))

@@ -4,6 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BIN_PATH="/usr/local/bin/surface-keyboard-touchpad-reset"
 SLEEP_HOOK_PATH="/usr/lib/systemd/system-sleep/surface-keyboard-touchpad-reset"
+SERVICE_NAME="surface-keyboard-touchpad-reset.service"
+SERVICE_PATH="/etc/systemd/system/$SERVICE_NAME"
 SUDOERS_PATH="/etc/sudoers.d/surface-keyboard-touchpad-reset"
 
 if [[ "${EUID}" -ne 0 ]]; then
@@ -35,7 +37,24 @@ if command -v visudo >/dev/null 2>&1; then
 fi
 install -m 0440 "$TMP_SUDOERS" "$SUDOERS_PATH"
 
+cat <<EOF > "$SERVICE_PATH"
+[Unit]
+Description=Reset Surface Go Type Cover touchpad on boot
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=$BIN_PATH --if-attached
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$SERVICE_PATH"
+systemctl daemon-reload
+systemctl enable "$SERVICE_NAME" >/dev/null
+
 echo "Installed:"
 echo "  - $BIN_PATH"
 echo "  - $SLEEP_HOOK_PATH"
+echo "  - $SERVICE_PATH (enabled)"
 echo "  - $SUDOERS_PATH"

@@ -50,3 +50,10 @@ gestures:
     action:
       type: key
       keys: [CTRL, Q]
+  - name: lock_screen
+    label: 화면 잠금
+    fingers: 4
+    sequence: [DOWN]
+    action:
+      type: key
+      keys: [SUPER, L]

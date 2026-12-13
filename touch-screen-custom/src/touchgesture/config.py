@@ -124,8 +124,8 @@ def load_config(path=None):
         if "label" in g and (not isinstance(g["label"], str) or not g["label"].strip()):
             raise ConfigError("gesture.label must be a nonempty string")
         fingers = g.get("fingers", 1)
-        if type(fingers) is not int or fingers not in (1, 2):
-            raise ConfigError("gesture.fingers must be 1 or 2")
+        if type(fingers) is not int or fingers not in (1, 2, 4):
+            raise ConfigError("gesture.fingers must be 1, 2 or 4")
         names.add(g["name"])
         seq = g.get("sequence")
         if not isinstance(seq, list) or not seq:

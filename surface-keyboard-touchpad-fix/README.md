@@ -16,9 +16,10 @@ Surface Go (linux-surface 커널 / Ubuntu GNOME Wayland) 환경에서 **타입 �
 - `reset-touchpad.sh`: 수동 드라이버 리셋 스크립트 (`--if-attached` 옵션 시 키보드 미연결 상태에서 조용히 `exit 0`)
 - `install.sh`: 시스템 설치 스크립트
   - `/usr/local/bin/surface-keyboard-touchpad-reset` 설치
+  - `/etc/systemd/system/surface-keyboard-touchpad-reset.service` 등록 (부팅 시 키보드가 연결된 경우에만 자동 실행)
   - `/usr/lib/systemd/system-sleep/surface-keyboard-touchpad-reset` 등록 (절전/최대절전 복귀 시 키보드가 연결된 경우에만 자동 실행)
   - `/etc/sudoers.d/surface-keyboard-touchpad-reset` 등록 (`sudo` 그룹 사용자의 비밀번호 없는 실행 허용 — GNOME 단축키 연결용)
-- `uninstall.sh`: 설치된 파일 및 훅 제거 스크립트
+- `uninstall.sh`: 설치된 파일, 부팅 서비스, sleep 훅, sudoers 규칙 제거 스크립트
 
 ## 사용 방법
 

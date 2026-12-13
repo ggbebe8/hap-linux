@@ -238,14 +238,15 @@ def initialize_recorder(dev, cfg):
     return recorder
 
 
-class TwoFingerRecorder:
+class MultiFingerRecorder:
     """Observe the primary recorder's contact state, without enabling its actions.
 
-    Record each finger only while both are down. Finish once all fingers lift.
-    Late joins, replacement contacts and a third finger cancel until idle.
+    Record each finger only while all requested fingers are down. Finish once all fingers lift.
+    Late joins, replacement contacts and extra fingers cancel until idle.
     Call feed AFTER StrokeRecorder.feed for every event.
     """
-    def __init__(self, recorder):
+    def __init__(self, recorder, fingers=2):
+        self.fingers = fingers
         self.recorder = recorder
         self.blocked = recorder.blocked
         self.started_at = None
@@ -268,7 +269,7 @@ class TwoFingerRecorder:
                 if self.ended or event.value in self.ids:
                     self.blocked = True
                 self.ids.add(event.value)
-                if len(self.ids) > 2 or (len(self.ids) == 2 and t-self.started_at > .2):
+                if len(self.ids) > self.fingers or (len(self.ids) > 1 and t-self.started_at > .2):
                     self.blocked = True
             else:
                 self.ended = True
@@ -278,18 +279,18 @@ class TwoFingerRecorder:
             self.blocked = True
         result = None
         if not contacts:
-            if not self.blocked and len(self.tracks) == 2 and all(len(track) >= 2 for track in self.tracks.values()):
+            if not self.blocked and len(self.tracks) == self.fingers and all(len(track) >= 2 for track in self.tracks.values()):
                 result = []
                 for track in self.tracks.values():
                     last = track[-1]
                     result.append(track + [Point(last.x, last.y, t)])
-                log.debug('TWO_FINGER_UP; recorded both paths')
+                log.debug('MULTI_FINGER_UP; recorded %d paths', self.fingers)
             self.blocked = False
             self.started_at = None
             self.ids = set()
             self.tracks = {}
             self.ended = False
-        elif not self.blocked and not self.ended and len(contacts) == 2:
+        elif not self.blocked and not self.ended and len(contacts) == self.fingers:
             if all(c.x is not None and c.y is not None for c in contacts.values()):
                 for c in contacts.values():
                     track = self.tracks.setdefault(c.tracking, [])
@@ -301,3 +302,7 @@ class TwoFingerRecorder:
                     track.append(Point(x, y, t))
                     log.debug('TWO_FINGER_MOVE id=%d x=%.4f y=%.4f', c.tracking, x, y)
         return result
+
+
+class TwoFingerRecorder(MultiFingerRecorder):
+    """Backward-compatible two-finger recorder."""

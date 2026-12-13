@@ -1,5 +1,7 @@
 """Session D-Bus service. AT-SPI actions and validation for Shell click fallback."""
 import json
+import logging
+import os
 import signal
 import threading
 import time
@@ -90,6 +92,8 @@ class Service:
 
 
 def main():
+    if os.environ.get('HAP_DEBUG') == '1':
+        logging.basicConfig(level=logging.DEBUG)
     loop = GLib.MainLoop()
     services = []
     def acquired(connection, _name):

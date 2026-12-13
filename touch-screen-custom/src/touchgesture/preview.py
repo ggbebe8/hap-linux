@@ -21,9 +21,9 @@ class GesturePreview:
             self.hide()
             self.last_sample = None
             return
-        if not pair.blocked and len(pair.tracks) == 2 and len(single.contacts) == 2:
+        if not pair.blocked and len(pair.tracks) == pair.fingers and len(single.contacts) == pair.fingers:
             tracks = list(pair.tracks.values())
-            fingers, orient, started = 2, two_orientation, pair.started_at
+            fingers, orient, started = pair.fingers, two_orientation, pair.started_at
         elif not single.blocked and single.points and len(single.contacts) == 1:
             tracks = [single.points]
             fingers, orient, started = 1, orientation, single.points[0].t

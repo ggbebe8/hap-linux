@@ -11,9 +11,10 @@ from .overlay import OverlayPreview
 from .preview import GesturePreview
 from evdev import ecodes as e
 from .config import ConfigError, default_path, load_config
-from .input import TwoFingerRecorder, describe, devices, initialize_recorder, select_device
+from .input import MultiFingerRecorder, TwoFingerRecorder, describe, devices, initialize_recorder, select_device
 from .recognition import match, recognize
 from .rotation import StrokeOrientation
+from .priority import MousePriority
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ def main(argv=None):
     parser.add_argument("--check-config", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO, format="%(levelname)s: %(message)s")
-    dev = executor = display = preview = None
+    dev = executor = display = preview = priority = None
     old_handler = None
     try:
         if args.list_devices:
@@ -64,6 +65,8 @@ def main(argv=None):
         recorder = initialize_recorder(dev, input_cfg)
         two_finger = TwoFingerRecorder(recorder)
         two_orientation = StrokeOrientation(cfg, reader)
+        four_finger = MultiFingerRecorder(recorder, fingers=4)
+        four_orientation = StrokeOrientation(cfg, reader)
         executor = ActionExecutor(cfg["gestures"], cfg["dry_run"] or args.dry_run)
         if cfg["preview"] and not args.no_preview:
             ui = OverlayPreview() if cfg["preview_backend"] == "overlay" else NotificationPreview()
@@ -75,30 +78,57 @@ def main(argv=None):
         def stop(signum, frame):
             raise KeyboardInterrupt
         old_handler = signal.signal(signal.SIGTERM, stop)
+        priority = MousePriority()
+        suspended = False
         # No EVIOCGRAB: events continue reaching GNOME and applications.
-        for event in dev.read_loop():
+        for event in priority.events(dev):
+            if priority.active():
+                if not suspended and preview:
+                    preview.hide()
+                suspended = True
+                continue
+            if suspended:
+                # Resynchronize slots and wait for idle; discard the mode-switch stroke.
+                recorder = initialize_recorder(dev, input_cfg)
+                two_finger = TwoFingerRecorder(recorder)
+                four_finger = MultiFingerRecorder(recorder, fingers=4)
+                suspended = False
+                continue
+            if event is None:
+                continue
             had_points = bool(recorder.points)
+            had_four_points = bool(four_finger.tracks)
             had_two_points = bool(two_finger.tracks)
             stroke = recorder.feed(event)
             pair = two_finger.feed(event)
+            quartet = four_finger.feed(event)
+            if not had_four_points and four_finger.tracks:
+                four_orientation.begin()
             if not had_two_points and two_finger.tracks:
                 two_orientation.begin()
             if not had_points and recorder.points:
                 orientation.begin()
             if preview and event.type == e.EV_SYN and event.code == e.SYN_REPORT:
-                preview.update(event.timestamp(), recorder, two_finger, orientation, two_orientation)
+                if len(recorder.contacts) >= 3 or four_finger.tracks:
+                    preview.update(event.timestamp(), recorder, four_finger, orientation, four_orientation)
+                else:
+                    preview.update(event.timestamp(), recorder, two_finger, orientation, two_orientation)
             fingers = 1
-            if pair is not None:
-                fingers = 2
-                combined = two_orientation.finish(pair[0] + pair[1])
+            if quartet is not None or pair is not None:
+                tracks = quartet if quartet is not None else pair
+                fingers = len(tracks)
+                orient = four_orientation if fingers == 4 else two_orientation
+                combined = orient.finish([point for track in tracks for point in track])
                 if combined is None:
                     continue
-                first = recognize(combined[:len(pair[0])], cfg["recognition"])
-                second = recognize(combined[len(pair[0]):], cfg["recognition"])
-                if first.reason or second.reason or first.sequence != second.sequence:
-                    log.debug("Two-finger gesture rejected: %s / %s", first, second)
+                results, offset = [], 0
+                for track in tracks:
+                    results.append(recognize(combined[offset:offset+len(track)], cfg["recognition"]))
+                    offset += len(track)
+                if any(r.reason for r in results) or any(r.sequence != results[0].sequence for r in results):
+                    log.debug("Multi-finger gesture rejected: %s", results)
                     continue
-                result = first
+                result = results[0]
             elif stroke is not None:
                 stroke = orientation.finish(stroke)
                 if stroke is None:
@@ -132,6 +162,8 @@ def main(argv=None):
             preview.close()
         if executor:
             executor.close()
+        if priority:
+            priority.close()
         if dev:
             dev.close()
 

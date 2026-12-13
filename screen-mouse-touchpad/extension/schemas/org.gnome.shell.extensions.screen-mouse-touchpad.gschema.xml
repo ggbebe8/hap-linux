@@ -1,0 +1,14 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.screen-mouse-touchpad" path="/org/gnome/shell/extensions/screen-mouse-touchpad/">
+    <key name="pointer-sensitivity" type="d">
+      <default>1.3</default>
+      <range min="0.2" max="5.0"/>
+      <summary>Pointer movement multiplier</summary>
+    </key>
+    <key name="scroll-sensitivity" type="d">
+      <default>1.0</default>
+      <range min="0.2" max="5.0"/>
+      <summary>Two-finger scroll multiplier</summary>
+    </key>
+  </schema>
+</schemalist>
